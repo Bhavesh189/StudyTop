@@ -1,5 +1,3 @@
-Here is a professional README file for your GitHub repository. You can copy this directly into your README.md file.
-
 StudyTop - E-Learning Platform
 StudyTop is a comprehensive, full-stack e-learning platform designed to provide high-quality educational content, track student progress, and issue verifiable certificates. Built with modern web technologies, it offers a seamless experience for both students and administrators.
 
