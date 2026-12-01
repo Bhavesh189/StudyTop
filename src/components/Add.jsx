@@ -1,259 +1,211 @@
-import React, { useState } from 'react';
-import './css/Add.css';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { API_BASE } from '../lib/api.js';
 
-const Add = () => {
-  const navigate = useNavigate();
-  const [formMode, setFormMode] = useState('new'); 
-  const [formData, setFormData] = useState({
-    name: '',
-    id: '',
-    nLecture: '',
-    studentName: '',
-    courseName: '',
-    certId: ''
-  });
-  const [links, setLinks] = useState(['']);
-  const [imageFile, setImageFile] = useState(null);
-  const [message, setMessage] = useState(null);
+// Admin tools: add a new course, or append lectures to an existing one.
+// Both endpoints are admin-only on the backend (the session must belong to
+// the admin account), so a signed-out or non-admin visitor gets a refusal
+// from the server, not from this page.
+function toEmbedUrl(raw) {
+  const value = raw.trim();
+  if (!value) return '';
+  if (value.includes('/embed/')) return value;
+  const match = value.match(/[?&]v=([\w-]{6,})/) || value.match(/youtu\.be\/([\w-]{6,})/);
+  if (match) return `https://www.youtube.com/embed/${match[1]}`;
+  return value;
+}
 
-  const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+export default function Add() {
+  const [name, setName] = useState('');
+  const [courseId, setCourseId] = useState('');
+  const [linksText, setLinksText] = useState('');
+  const [image, setImage] = useState(null);
+  const [message, setMessage] = useState(null); // { ok, text }
+  const [busy, setBusy] = useState(false);
 
-  const handleLinkChange = (index, value) => {
-    const newLinks = [...links];
-    newLinks[index] = value;
-    setLinks(newLinks);
-  };
+  const [appendId, setAppendId] = useState('');
+  const [appendLinksText, setAppendLinksText] = useState('');
+  const [appendMessage, setAppendMessage] = useState(null);
+  const [appendBusy, setAppendBusy] = useState(false);
 
-  const addLinkField = () => setLinks([...links, '']);
-  const removeLinkField = (index) => {
-    const newLinks = [...links];
-    newLinks.splice(index, 1);
-    setLinks(newLinks);
-  };
+  function parseLinks(text) {
+    return text
+      .split('\n')
+      .map(toEmbedUrl)
+      .filter(Boolean);
+  }
 
-  const handleFileChange = (e) => {
-    setImageFile(e.target.files[0]);
-  };
-
-  const formatToEmbedUrl = (url) => {
-    if (!url) return '';
-    if (url.includes('/embed/')) return url;
-    try {
-      let videoId = '';
-      if (url.includes('youtube.com/watch?v=')) {
-        videoId = url.split('v=')[1].split('&')[0];
-      } else if (url.includes('youtu.be/')) {
-        videoId = url.split('youtu.be/')[1].split('?')[0];
-      } else return url;
-      return `https://www.youtube.com/embed/${videoId}`;
-    } catch (e) {
-      return url;
+  async function submitNewCourse(event) {
+    event.preventDefault();
+    setMessage(null);
+    const links = parseLinks(linksText);
+    if (links.length === 0) {
+      setMessage({ ok: false, text: 'Add at least one lecture link.' });
+      return;
     }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
+    setBusy(true);
     try {
-      if (formMode === 'new' || formMode === 'existing') {
-        const finalLinks = links
-          .filter(link => link.trim() !== '')
-          .map(link => formatToEmbedUrl(link.trim()));
-
-        if (finalLinks.length === 0) {
-          setMessage({ type: 'error', text: 'Please add at least one valid video link.' });
-          return;
-        }
-
-        if (formMode === 'new') {
-          if (!imageFile) {
-            setMessage({ type: 'error', text: 'Please upload a course thumbnail image.' });
-            return;
-          }
-
-          const submitData = new FormData();
-          submitData.append('name', formData.name);
-          submitData.append('id', Number(formData.id));
-          submitData.append('nLecture', Number(formData.nLecture));
-          submitData.append('image', imageFile); 
-          submitData.append('link', JSON.stringify(finalLinks)); 
-
-          const res = await fetch('https://studytop-backend.onrender.com/addC', {
-            method: 'POST',
-            body: submitData,
-            credentials: 'include' 
-          });
-
-          const data = await res.json();
-          if (data.a === "h") handleSuccess('Course Added Successfully.');
-          else handleError();
-
-        } else {
-          const appendData = {
-            id: Number(formData.id),
-            newLinks: finalLinks
-          };
-
-          const res = await fetch('https://studytop-backend.onrender.com/appendC', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(appendData),
-            credentials: 'include' 
-          });
-
-          const data = await res.json();
-          if (data.a === "h") handleSuccess('Links Added to Existing Course.');
-          else handleError();
-        }
-      } else if (formMode === 'certificate') {
-        const certData = {
-          id: formData.certId,
-          studentName: formData.studentName,
-          courseName: formData.courseName
-        };
-
-        const res = await fetch('https://studytop-backend.onrender.com/addCert', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(certData),
-          credentials: 'include' 
+      const form = new FormData();
+      form.append('name', name.trim());
+      form.append('id', courseId.trim());
+      form.append('nLecture', String(links.length));
+      form.append('link', JSON.stringify(links));
+      if (image) form.append('image', image);
+      const res = await fetch(`${API_BASE}/addC`, {
+        method: 'POST',
+        credentials: 'include',
+        body: form,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.a !== 'n') {
+        setMessage({ ok: true, text: `“${name.trim()}” was added with ${links.length} lectures.` });
+        setName('');
+        setCourseId('');
+        setLinksText('');
+        setImage(null);
+      } else {
+        setMessage({
+          ok: false,
+          text: 'The course was not added. This page is admin-only — make sure you are signed in as the admin.',
         });
-
-        const data = await res.json();
-        if (data.c === "h") handleSuccess('Certificate Generated Successfully.');
-        else handleError();
       }
-    } catch (error) {
-      setMessage({ type: 'error', text: 'Server Error. Cannot connect.' });
+    } catch {
+      setMessage({ ok: false, text: 'The server did not respond. Please try again.' });
+    } finally {
+      setBusy(false);
     }
-  };
+  }
 
-  const handleSuccess = (text) => {
-    setMessage({ type: 'success', text });
-    setFormData({ name: '', id: '', nLecture: '', studentName: '', courseName: '', certId: '' });
-    setLinks(['']);
-    setImageFile(null);
-    if (document.getElementById('course-image')) document.getElementById('course-image').value = '';
-  };
-
-  const handleError = () => {
-    setMessage({ type: 'error', text: 'Access Denied: You are not an Admin.' });
-  };
-
-  const Icons = {
-    plus: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>,
-    trash: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>,
-    upload: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-  };
+  async function submitAppend(event) {
+    event.preventDefault();
+    setAppendMessage(null);
+    const newLinks = parseLinks(appendLinksText);
+    if (newLinks.length === 0) {
+      setAppendMessage({ ok: false, text: 'Add at least one lecture link.' });
+      return;
+    }
+    setAppendBusy(true);
+    try {
+      const res = await fetch(`${API_BASE}/appendC`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: appendId.trim(), newLinks }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.a !== 'n') {
+        setAppendMessage({ ok: true, text: `${newLinks.length} lecture(s) added to course ${appendId.trim()}.` });
+        setAppendId('');
+        setAppendLinksText('');
+      } else {
+        setAppendMessage({
+          ok: false,
+          text: 'The lectures were not added. This page is admin-only — make sure you are signed in as the admin.',
+        });
+      }
+    } catch {
+      setAppendMessage({ ok: false, text: 'The server did not respond. Please try again.' });
+    } finally {
+      setAppendBusy(false);
+    }
+  }
 
   return (
-    <div className="add-wrapper">
-      <div className="bg-glow top-left"></div>
-      <div className="bg-glow bottom-right"></div>
-      
-      <div className="add-container fade-in-up">
-        <div className="add-header">
-          <h2>Admin <span>Dashboard</span></h2>
-          <p>Create courses, add videos, or generate certificates.</p>
-        </div>
+    <main className="page page--narrow">
+      <h1 className="page-title">Add a course</h1>
+      <p className="muted">
+        Admin only. New courses appear on Browse as soon as they are saved.
+      </p>
 
-        <div className="mode-toggle">
-          <button className={`toggle-btn ${formMode === 'new' ? 'active' : ''}`} onClick={() => setFormMode('new')}>
-            New Course
-          </button>
-          <button className={`toggle-btn ${formMode === 'existing' ? 'active' : ''}`} onClick={() => setFormMode('existing')}>
-            Add Videos
-          </button>
-          <button className={`toggle-btn ${formMode === 'certificate' ? 'active' : ''}`} onClick={() => setFormMode('certificate')}>
-            Generate Cert
-          </button>
-        </div>
-
-        {message && <div className={`message-box ${message.type}`}>{message.text}</div>}
-
-        <form onSubmit={handleSubmit} className="add-form">
-          {formMode === 'certificate' ? (
-            <div className="slide-down">
-              <div className="input-group">
-                <label>Certificate ID</label>
-                <input type="text" name="certId" placeholder="e.g. CRT-2026-ABX" value={formData.certId} onChange={handleInputChange} required />
-              </div>
-              <div className="input-group">
-                <label>Student Name</label>
-                <input type="text" name="studentName" placeholder="e.g. John Doe" value={formData.studentName} onChange={handleInputChange} required />
-              </div>
-              <div className="input-group">
-                <label>Course Name</label>
-                <input type="text" name="courseName" placeholder="e.g. Master React in 30 Days" value={formData.courseName} onChange={handleInputChange} required />
-              </div>
-            </div>
-          ) : (
-            <>
-              {formMode === 'new' && (
-                <div className="input-group slide-down">
-                  <label>Course Title</label>
-                  <input type="text" name="name" placeholder="e.g. Master React in 30 Days" value={formData.name} onChange={handleInputChange} required />
-                </div>
-              )}
-
-              <div className="form-row slide-down">
-                <div className="input-group">
-                  <label>Course ID</label>
-                  <input type="number" name="id" placeholder="e.g. 101" value={formData.id} onChange={handleInputChange} required />
-                </div>
-
-                {formMode === 'new' && (
-                  <div className="input-group">
-                    <label>Total Lectures</label>
-                    <input type="number" name="nLecture" placeholder="e.g. 45" value={formData.nLecture} onChange={handleInputChange} required />
-                  </div>
-                )}
-              </div>
-
-              {formMode === 'new' && (
-                <div className="input-group slide-down">
-                  <label>Course Thumbnail (Image)</label>
-                  <div className="file-upload-wrapper">
-                    <input type="file" id="course-image" name="image" accept="image/*" onChange={handleFileChange} className="file-input" required />
-                    <label htmlFor="course-image" className="file-upload-label">
-                      {Icons.upload}
-                      <span>{imageFile ? imageFile.name : 'Choose Image from PC'}</span>
-                    </label>
-                  </div>
-                </div>
-              )}
-
-              <div className="links-section slide-down">
-                <label>{formMode === 'new' ? 'Initial Lecture Links' : 'New Video Links to Append'}</label>
-                <div className="links-list">
-                  {links.map((link, index) => (
-                    <div key={index} className="link-item">
-                      <span className="link-number">{index + 1}</span>
-                      <input type="text" placeholder="https://www.youtube.com/watch?v=..." value={link} onChange={(e) => handleLinkChange(index, e.target.value)} required />
-                      {links.length > 1 && (
-                        <button type="button" className="icon-btn danger" onClick={() => removeLinkField(index)}>{Icons.trash}</button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <button type="button" className="add-link-btn" onClick={addLinkField}>{Icons.plus} Add Another Video Link</button>
-              </div>
-            </>
+      <section className="panel">
+        <h2 className="panel-title">New course</h2>
+        <form className="form-stack" onSubmit={submitNewCourse}>
+          <label>
+            <span>Course name</span>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="e.g. Python for Data Analysis"
+              required
+            />
+          </label>
+          <label>
+            <span>Course id (a number not used by another course)</span>
+            <input
+              type="number"
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+              placeholder="e.g. 7"
+              required
+            />
+          </label>
+          <label>
+            <span>Cover image (optional)</span>
+            <input
+              type="file"
+              accept="image/*"
+              onChange={(e) => setImage(e.target.files?.[0] || null)}
+            />
+          </label>
+          <label>
+            <span>Lecture links — one YouTube link per line</span>
+            <textarea
+              value={linksText}
+              onChange={(e) => setLinksText(e.target.value)}
+              placeholder={'https://www.youtube.com/watch?v=…\nhttps://www.youtube.com/watch?v=…'}
+              rows={6}
+              required
+            />
+          </label>
+          {message && (
+            <p className={`form-note${message.ok ? ' form-note--ok' : ' form-note--bad'}`} role="status">
+              {message.text}
+            </p>
           )}
-
-          <div className="action-buttons">
-            <button type="button" className="btn-secondary" onClick={() => navigate('/')}>Back to Home</button>
-            <button type="submit" className="btn-primary">
-              {formMode === 'new' ? 'Publish Course' : formMode === 'existing' ? 'Update Course' : 'Generate Certificate'}
-            </button>
-          </div>
+          <button className="btn btn--primary" type="submit" disabled={busy}>
+            {busy ? 'Saving…' : 'Add course'}
+          </button>
         </form>
-      </div>
-    </div>
-  );
-};
+      </section>
 
-export default Add;
+      <section className="panel">
+        <h2 className="panel-title">Add lectures to an existing course</h2>
+        <form className="form-stack" onSubmit={submitAppend}>
+          <label>
+            <span>Course id</span>
+            <input
+              type="number"
+              value={appendId}
+              onChange={(e) => setAppendId(e.target.value)}
+              placeholder="e.g. 2"
+              required
+            />
+          </label>
+          <label>
+            <span>New lecture links — one YouTube link per line</span>
+            <textarea
+              value={appendLinksText}
+              onChange={(e) => setAppendLinksText(e.target.value)}
+              placeholder={'https://www.youtube.com/watch?v=…'}
+              rows={4}
+              required
+            />
+          </label>
+          {appendMessage && (
+            <p className={`form-note${appendMessage.ok ? ' form-note--ok' : ' form-note--bad'}`} role="status">
+              {appendMessage.text}
+            </p>
+          )}
+          <button className="btn btn--primary" type="submit" disabled={appendBusy}>
+            {appendBusy ? 'Saving…' : 'Add lectures'}
+          </button>
+        </form>
+      </section>
+
+      <p className="muted">
+        <Link to="/">← Back to Browse</Link>
+      </p>
+    </main>
+  );
+}
