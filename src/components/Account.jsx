@@ -6,6 +6,7 @@ import {
   currentStreak,
   getMyList,
   getStudyDays,
+  nextLecture,
   progressPercent,
   totalLecturesDone,
 } from '../lib/store.js';
@@ -194,7 +195,14 @@ export default function Account() {
                   </div>
                 </div>
                 <span className="progress-row-pct">{percent}%</span>
-                <Link className="btn btn--small btn--outline" to={`/course/${course.id}`}>
+                <Link
+                  className="btn btn--small btn--outline"
+                  to={
+                    percent >= 100
+                      ? `/course/${course.id}`
+                      : `/watch/${course.id}?l=${nextLecture(course.id, course.lectureCount)}`
+                  }
+                >
                   {percent >= 100 ? 'Review' : 'Resume'}
                 </Link>
               </li>
