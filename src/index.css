@@ -81,6 +81,14 @@ textarea::placeholder {
   color: var(--faint);
 }
 
+/* The native search clear button renders in the browser's default blue,
+ * which clashes with the ink/paper palette — the search pages provide
+ * their own clear control instead. */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .muted {
   color: var(--muted);
 }
@@ -211,6 +219,13 @@ textarea::placeholder {
 }
 
 .topbar--solid {
+  background: var(--ink);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The open mobile menu sits over page content, so the bar needs the solid
+ * background even at the top of the page, where it is otherwise a fade. */
+.topbar--open {
   background: var(--ink);
   border-bottom: 1px solid var(--line);
 }
@@ -500,6 +515,14 @@ textarea::placeholder {
   gap: 0.7rem;
 }
 
+@media (max-width: 860px) {
+  /* On a phone the three actions share the row instead of leaving the
+   * ghost button orphaned on its own line. */
+  .hero-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
 .progress-track {
   height: 6px;
   border-radius: 999px;
@@ -622,6 +645,13 @@ textarea::placeholder {
   position: relative;
 }
 
+/* The card's play shortcut sits in the cover's bottom-right corner, where
+ * the accent rule would be — the rule stays only on the large detail
+ * cover, where there is no play button. */
+.course-card-cover .cover-rule {
+  display: none;
+}
+
 .cover {
   position: relative;
   aspect-ratio: 16 / 9;
@@ -668,6 +698,10 @@ textarea::placeholder {
   text-transform: uppercase;
   color: var(--paper);
   opacity: 0.85;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: calc(100% - 2rem);
 }
 
 .cover-rule {
@@ -702,6 +736,14 @@ textarea::placeholder {
 .course-card:focus-within .course-card-play {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* Touch devices have no hover, so the play shortcut must always be visible. */
+@media (hover: none) {
+  .course-card-play {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .course-card-body {
@@ -1125,10 +1167,35 @@ textarea::placeholder {
 
 /* --- Search ------------------------------------------------------------------ */
 
+.search-form {
+  position: relative;
+  max-width: 560px;
+}
+
 .search-form input {
   font-size: 1.05rem;
-  padding: 0.85rem 1.1rem;
-  max-width: 560px;
+  padding: 0.85rem 2.75rem 0.85rem 1.1rem;
+}
+
+.search-clear {
+  position: absolute;
+  right: 0.5rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.search-clear:hover {
+  background: rgba(245, 239, 228, 0.08);
+  color: var(--paper);
 }
 
 /* --- Account ----------------------------------------------------------------- */
@@ -1334,6 +1401,7 @@ textarea::placeholder {
   color: var(--muted);
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
+  white-space: nowrap;
 }
 
 .auth-tabs button.active {
@@ -1387,6 +1455,61 @@ textarea::placeholder {
   background: rgba(217, 123, 108, 0.12);
   border: 1px solid rgba(217, 123, 108, 0.45);
   color: var(--red);
+}
+
+/* Styled file picker: the native file input is a default browser control,
+ * so it is visually hidden over a themed row — the whole row opens the
+ * file dialog, and the chosen file name shows in place. */
+.file-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 0.65rem 0.85rem;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.file-picker:hover {
+  border-color: var(--muted);
+}
+
+.file-picker:focus-within {
+  outline: 2px solid var(--amber);
+  outline-offset: 1px;
+  border-color: var(--amber);
+}
+
+.file-picker .btn {
+  flex-shrink: 0;
+  color: var(--paper);
+}
+
+.file-picker-name {
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-picker-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-picker-input:focus {
+  outline: none;
 }
 
 .auth-foot {
