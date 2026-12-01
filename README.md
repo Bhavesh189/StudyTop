@@ -153,6 +153,24 @@ npm run dev
 
 Open http://localhost:5173.
 
+### Configuration & secrets
+
+Copy the example environment file for local development:
+
+```bash
+cp .env.example .env
+```
+
+`.env.example` documents every variable the frontend reads
+(`VITE_API_BASE_URL`, plus a clearly-marked example placeholder for
+`TELEGRAM_BOT_TOKEN`). The frontend has no Telegram integration — the
+placeholder exists only to show the config shape. **Never put a real
+token in code or in `.env.example`**: secrets live in environment
+variables only, and `.env` is git-ignored so a real `.env` can never be
+committed by accident. (The old Telegram bot token that used to be
+hardcoded in the pre-rebuild code was revoked by the owner in December
+2026; no real credential exists anywhere in this repo.)
+
 ### Backend (optional, for local development)
 
 ```bash
