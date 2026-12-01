@@ -57,8 +57,8 @@ export default function Login() {
         </h1>
         <p className="muted auth-sub">
           {mode === 'signin'
-            ? 'Sign in to keep your progress, streak and certificates in one place.'
-            : 'One account for every course, your watchlist and your certificates.'}
+            ? 'Sign in to keep your account, request certificates and use the admin tools.'
+            : 'Create an account to request certificates and use the admin tools.'}
         </p>
 
         <div className="auth-tabs" role="tablist" aria-label="Account actions">
