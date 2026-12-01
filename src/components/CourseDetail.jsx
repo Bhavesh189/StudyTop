@@ -43,6 +43,7 @@ export default function CourseDetail() {
   const navigate = useNavigate();
   const [course, setCourse] = useState(null);
   const [notFound, setNotFound] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -92,6 +93,24 @@ export default function CourseDetail() {
 
   function refresh() {
     setTick((t) => t + 1);
+  }
+
+  async function shareCourse() {
+    const url = window.location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // Clipboard API unavailable (older browser / non-secure context):
+      // fall back to a selectable field the learner can copy by hand.
+      const field = document.createElement('textarea');
+      field.value = url;
+      document.body.appendChild(field);
+      field.select();
+      document.execCommand('copy');
+      field.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
 
   return (
@@ -168,6 +187,13 @@ export default function CourseDetail() {
               aria-pressed={saved}
             >
               {saved ? '✓ In My List' : '+ My List'}
+            </button>
+            <button
+              className="btn btn--ghost btn--large"
+              type="button"
+              onClick={shareCourse}
+            >
+              {copied ? '✓ Link copied' : 'Share course'}
             </button>
           </div>
         </div>
