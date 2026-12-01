@@ -20,6 +20,8 @@ rebuilds it as a proper browse-first product:
   next-lecture flow.
 - Accounts (sign up / sign in) backed by the Express + MongoDB backend,
   including a public certificate verifier.
+- **Share a course** — copy a link to any course page from the course
+  detail page, to send to a friend or a class group.
 
 ## Features
 
@@ -29,6 +31,9 @@ rebuilds it as a proper browse-first product:
 - **Category rows** — horizontally scrolling rows, one per subject, with
   arrow controls.
 - **Top Rated row** — courses ordered by community rating.
+- **Level filter** — narrow the catalogue rows to Beginner, Intermediate
+  or Advanced. Continue Watching and My List are yours, so they are never
+  filtered out.
 - **Search** — live filtering across titles, categories, taglines and
   descriptions (`/search?q=…`), also from the search box in the top bar.
 
