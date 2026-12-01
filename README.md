@@ -1,132 +1,240 @@
-StudyTop - E-Learning Platform
-StudyTop is a comprehensive, full-stack e-learning platform designed to provide high-quality educational content, track student progress, and issue verifiable certificates. Built with modern web technologies, it offers a seamless experience for both students and administrators.
+# StudyTop
 
-Project Overview
-The platform allows users to register, browse a catalog of courses, stream video lectures, and track their learning history. Upon completion, students can request certificates, which administrators can generate and issue. The system includes a robust verification tool for employers or third parties to validate the authenticity of the issued certificates.
+A Netflix-style home for learning. StudyTop is a full-stack e-learning
+platform: browse courses the way you browse shows, pick up where you left
+off, save courses for later, rate them, and keep a daily study streak going.
 
-Key Features
-Student Portal
-Authentication: Secure login and registration system.
+**Live site:** https://study-top.vercel.app/
+**Backend repo:** https://github.com/Bhavesh189/StudyTop-Backend
 
-Course Catalog: Browse available courses with detailed overviews, lecture counts, and progress tracking.
+## What it is
 
-Video Player: Integrated cinematic video player supporting external embeds (e.g., YouTube) with lecture navigation.
+StudyTop started as a simple course list with a video player. This version
+rebuilds it as a proper browse-first product:
 
-Dashboard: Personalized user dashboard displaying profile credibility, watch history, active courses, and achievements.
+- A featured-course billboard, then rows by category — Web Development,
+  Algorithms & Data Structures, Security, Networking — plus a Top Rated row.
+- A course detail page with a full lecture list, description, level and
+  ratings.
+- A watch page with a lecture sidebar, per-lecture completion and a
+  next-lecture flow.
+- Accounts (sign up / sign in) backed by the Express + MongoDB backend,
+  including a public certificate verifier.
 
-Certificate System: Automated requests for course completion certificates via integrated Telegram bot notifications.
+## Features
 
-Admin Dashboard
-Course Management: Create new courses, upload thumbnails, and define lecture counts.
+### Browse like Netflix
 
-Content Updates: Append new video lectures to existing courses.
+- **Billboard hero** — one featured course with a Start / Resume action.
+- **Category rows** — horizontally scrolling rows, one per subject, with
+  arrow controls.
+- **Top Rated row** — courses ordered by community rating.
+- **Search** — live filtering across titles, categories, taglines and
+  descriptions (`/search?q=…`), also from the search box in the top bar.
 
-Certificate Generation: Issue official certificates tied to a unique Certificate ID, Student Name, and Course Name.
+### Continue where you left off
 
-System Utilities
-Certificate Verification: Public verification portal to authenticate certificates using their unique ID.
+- **Continue Watching row** — every course you have started but not
+  finished, with a progress bar and a Resume button that jumps to the first
+  unfinished lecture.
+- **Per-lecture progress** — mark any lecture done from the watch page or
+  the course page. Progress is a percentage per course, shown on cards,
+  the detail page and the Account dashboard.
 
-Responsive Design: Fully responsive UI built with modern CSS, ensuring accessibility across mobile, tablet, and desktop devices.
+### My List
 
-Dynamic Animations: Custom CSS animations and dynamic typing effects for an engaging user interface.
+Save any course for later from a card, the hero or the detail page.
+My List has its own page (`/my-list`) and a row on Browse.
 
-Tech Stack
-Frontend
-Library: React.js
+### Ratings
 
-Routing: React Router DOM
+Every course shows its community average. Signed-in or not, you can leave
+your own 1–5 star rating on the course page; your rating is blended into
+the displayed average.
 
-Form Handling: React Hook Form
+### Study streak
 
-Styling: Custom CSS (Flexbox, Grid, CSS Animations)
+Finishing a lecture records the day. The top bar shows your current
+consecutive-day streak, and the Account page shows a 7-day activity strip
+so you can see the chain at a glance.
 
-UI Components: FontAwesome Icons, React Type Animation
+### Accounts & certificates
 
-Backend & API
-Runtime: Node.js
+- Sign up / sign in against the backend (session cookie, httpOnly).
+- **Account dashboard** — profile, lectures completed, courses started,
+  My List count, streak, and a per-course progress list with Resume links.
+- **Verify a certificate** — paste a certificate id and check it against
+  the backend record.
+- **Admin: add a course** (`/add`) — new course with cover image and
+  lecture links, or append lectures to an existing course. Admin-only on
+  the backend.
 
-Framework: Express.js
+### Resilient by design
 
-Database: MongoDB (or compatible NoSQL database)
+The backend runs on a free tier and sleeps when idle, so the first request
+after a quiet period can take up to a minute. The frontend handles that:
 
-Authentication: Credential-based session management / JWT
+- It waits patiently (60 s timeout) instead of failing fast.
+- On failure it falls back to the last good catalogue saved on the device,
+  and then to a built-in metadata catalogue, with a plain-English notice
+  explaining what happened. Browse never renders a blank page.
 
-Integration: Telegram Bot API (for internal notifications)
+## Tech stack
 
-Installation and Local Setup
-To run this project locally, follow these steps:
+| Layer    | Choice                                                   |
+| -------- | -------------------------------------------------------- |
+| Frontend | React 19, React Router 7, Vite 8, plain CSS (no UI kit)  |
+| Backend  | Node.js, Express 5, Mongoose/MongoDB (separate repo)      |
+| Auth     | Cookie session (JWT, httpOnly) issued by the backend      |
+| Hosting  | Vercel (frontend), Render (backend)                       |
 
-Prerequisites
-Node.js installed on your local machine
+There are no component libraries and no icon packages — icons are small
+inline SVGs, and course covers are typographic (initial + category colour),
+so the app has no image dependencies at all.
 
-Git installed on your local machine
+## Project structure
 
-1. Clone the Repository
-Bash
-git clone https://github.com/your-username/studytop.git
-cd studytop
-2. Frontend Setup
-Navigate to the frontend directory and install the dependencies:
+```
+StudyTop/
+├── index.html                  # Title, meta, Google Fonts (Fraunces + Inter)
+├── public/
+│   └── favicon.svg             # StudyTop "S" mark
+├── src/
+│   ├── main.jsx                # React entry point
+│   ├── App.jsx                 # Router + layout (top bar, footer)
+│   ├── index.css               # The whole design system
+│   ├── lib/
+│   │   ├── api.js              # Backend calls + resilient catalogue fetch
+│   │   ├── catalog.js          # Editorial metadata: categories, copy, ratings
+│   │   └── store.js            # Local learner state (progress, list, ratings, streak)
+│   └── components/
+│       ├── Navbar.jsx          # Top bar: nav, search, streak badge, session check
+│       ├── Hero.jsx            # Featured-course billboard
+│       ├── CourseCard.jsx      # Card + typographic CourseCover
+│       ├── CourseRow.jsx       # Horizontal scroll row
+│       ├── Browse.jsx          # Home: hero + rows
+│       ├── CourseDetail.jsx    # /course/:id — info, rating, lecture list
+│       ├── Player.jsx          # /watch/:id — video + lecture sidebar
+│       ├── MyList.jsx          # /my-list
+│       ├── SearchPage.jsx      # /search
+│       ├── Account.jsx         # /account — dashboard + certificate verifier
+│       ├── Login.jsx           # /login — sign in / create account
+│       └── Add.jsx             # /add — admin: add course / append lectures
+└── vercel.json                 # SPA fallback rewrites
+```
 
-Bash
+## How the data flows
+
+1. The frontend fetches `GET /v` from the backend and gets the course
+   records: `{ _id, id, name, nLecture, link[], image }`.
+2. `lib/catalog.js` merges each record with its editorial metadata
+   (category, level, description, rating, cover colour) by course `id`.
+   Courses added later through the admin panel still render — they just
+   get the "General" category until metadata is added for them.
+3. Learner state (progress, My List, ratings, streak days) lives in
+   `localStorage` under `studytop.*` keys (`lib/store.js`). It works
+   without an account and survives reloads.
+
+## Run it locally
+
+### Prerequisites
+
+- Node.js 18 or newer
+- The backend running (or the deployed one — the frontend defaults to it)
+
+### Frontend
+
+```bash
+git clone https://github.com/Bhavesh189/StudyTop.git
+cd StudyTop
 npm install
-Start the frontend development server:
-
-Bash
 npm run dev
-3. Backend Setup
-Ensure your backend server is running locally or update the API endpoint references in the frontend code to point to your live backend (e.g., https://studytop-backend.onrender.com).
+```
 
-If running the backend locally:
+Open http://localhost:5173.
 
-Bash
-cd backend
+### Backend (optional, for local development)
+
+```bash
+git clone https://github.com/Bhavesh189/StudyTop-Backend.git
+cd StudyTop-Backend
 npm install
-npm start
-Environment Variables
-For security and configuration, create a .env file in your project root and add the following required variables (ensure you adapt these based on your specific backend setup):
+# create a .env with MONGO_URI=<your MongoDB connection string>
+npm run dev
+```
 
-Code snippet
-VITE_API_BASE_URL=http://localhost:5000
-VITE_TELEGRAM_BOT_TOKEN=your_telegram_bot_token
-VITE_TELEGRAM_CHAT_ID=your_telegram_chat_id
-(Note: In the current implementation, API URLs and tokens are hardcoded. It is highly recommended to migrate them to environment variables before deploying to production.)
+Then point the frontend at it:
 
-API Endpoints Overview
-The frontend interacts with the following primary backend endpoints:
+```bash
+# in the StudyTop repo, create a .env file:
+VITE_API_BASE_URL=http://localhost:3000
+npm run dev
+```
 
-GET /check - Validates user session status.
+Without `VITE_API_BASE_URL`, the frontend uses the deployed backend at
+`https://studytop-backend.onrender.com`.
 
-POST /create - Registers a new user account.
+### Other scripts
 
-POST /login - Authenticates a user.
+```bash
+npm run build    # production build (Vite)
+npm run preview  # serve the production build locally
+npm run lint     # ESLint
+```
 
-GET /logout - Terminates the current user session.
+## API endpoints used
 
-GET /getName - Retrieves the authenticated user's profile data.
+All calls go to `VITE_API_BASE_URL` (default: the deployed Render backend).
 
-GET /v - Fetches the complete list of available courses.
+| Method | Endpoint       | Used for                              |
+| ------ | -------------- | ------------------------------------- |
+| GET    | `/v`           | Course catalogue                      |
+| POST   | `/create`      | Create an account                     |
+| POST   | `/login`       | Sign in                               |
+| GET    | `/getName`     | Current session's profile             |
+| GET    | `/logout`      | Sign out                              |
+| GET    | `/verify/:id`  | Verify a certificate by id            |
+| POST   | `/addC`        | Add a course (admin only)             |
+| POST   | `/appendC`     | Append lectures to a course (admin)   |
 
-POST /addC - Creates a new course (Admin only).
+## Deployment
 
-POST /appendC - Adds new lectures to an existing course (Admin only).
+The frontend deploys to Vercel from the `main` branch. `vercel.json`
+rewrites every path to `index.html` so client-side routes (`/course/4`,
+`/watch/2`, …) load directly. No build settings need changing in the
+Vercel dashboard — the defaults (`npm run build`, output `dist`) work.
 
-POST /addCert - Generates a new certificate (Admin only).
+The backend deploys separately from the `StudyTop-Backend` repo (Render).
+If the backend URL changes, update the default in `src/lib/api.js` or set
+`VITE_API_BASE_URL` in the Vercel dashboard.
 
-GET /verify/:id - Verifies the authenticity of a certificate using its ID.
+## Roadmap
 
-Contributing
-Contributions are welcome. Please adhere to the following workflow:
+- Sync progress, My List, ratings and streaks to the backend account
+  instead of localStorage, so they follow the learner across devices.
+- Lecture titles and durations from the backend (today lectures are
+  numbered — the content is what matters, the titles are next).
+- Notes per lecture and a certificate issued automatically on 100%.
+- Full-text search on the backend once the catalogue grows.
 
-Fork the repository.
+## Contributing
 
-Create a new feature branch (git checkout -b feature/AmazingFeature).
+Contributions are welcome:
 
-Commit your changes (git commit -m 'Add some AmazingFeature').
+1. Fork the repository.
+2. Create a feature branch (`git checkout -b feature/my-change`).
+3. Commit (`git commit -m 'Add my change'`).
+4. Push and open a Pull Request.
 
-Push to the branch (git push origin feature/AmazingFeature).
+## License
 
-Open a Pull Request.
+Distributed under the MIT License.
+```
 
-License
-Distributed under the MIT License. See LICENSE for more information.
+## Design notes
+
+The visual identity is deliberate: warm near-black ink (`#141210`),
+paper-cream text, a single amber accent, Fraunces for display type and
+Inter for UI. No purple/blue gradients, no stock photos — course covers
+are typographic, in each course's own colour, so the whole catalogue looks
+coherent and nothing can fail to load.
