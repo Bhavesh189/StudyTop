@@ -142,11 +142,19 @@ export default function Add() {
           </label>
           <label>
             <span>Cover image (optional)</span>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={(e) => setImage(e.target.files?.[0] || null)}
-            />
+            <span className="file-picker">
+              <span className="btn btn--outline btn--small">Choose image</span>
+              <span className="file-picker-name">
+                {image ? image.name : 'No file chosen'}
+              </span>
+              <input
+                type="file"
+                accept="image/*"
+                className="file-picker-input"
+                aria-label="Cover image"
+                onChange={(e) => setImage(e.target.files?.[0] || null)}
+              />
+            </span>
           </label>
           <label>
             <span>Lecture links — one YouTube link per line</span>
