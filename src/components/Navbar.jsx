@@ -25,8 +25,16 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [signedIn, setSignedIn] = useState(false);
-  const [streak] = useState(() => currentStreak());
+  const [streak, setStreak] = useState(() => currentStreak());
   const navigate = useNavigate();
+
+  // Re-read the streak when returning to the tab, so it updates after a
+  // study session instead of only on a full reload.
+  useEffect(() => {
+    const onFocus = () => setStreak(currentStreak());
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
