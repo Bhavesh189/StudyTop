@@ -1,298 +1,239 @@
-import React, { useEffect, useState } from 'react';
-import './css/Account.css';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { fetchCourses, getProfile, logout, verifyCertificate } from '../lib/api.js';
+import {
+  coursesStarted,
+  currentStreak,
+  getMyList,
+  getStudyDays,
+  progressPercent,
+  totalLecturesDone,
+} from '../lib/store.js';
 
-const Account = () => {
-  const [activeTab, setActiveTab] = useState('profile');
-  const [name, setName] = useState('User');
-  const [email, setEmail] = useState('No email provided');
-  const [savedCourses, setSavedCourses] = useState([]);
-  const [verifyInput, setVerifyInput] = useState('');
-  const [verifyResult, setVerifyResult] = useState(null);
-  const [verifyLoading, setVerifyLoading] = useState(false);
-  const [requestingCert, setRequestingCert] = useState(null);
+function lastSevenDays() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push(d);
+  }
+  return days;
+}
+
+function dayKey(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+// The learner dashboard: profile (from the backend session, when signed
+// in), study stats from local progress, the 7-day activity strip, the
+// in-progress list, and the public certificate checker.
+export default function Account() {
   const navigate = useNavigate();
+  const [profile, setProfile] = useState(null);
+  const [profileState, setProfileState] = useState('loading'); // loading | signed-in | signed-out
+  const [courses, setCourses] = useState([]);
+  const [certId, setCertId] = useState('');
+  const [certResult, setCertResult] = useState(null); // { ok, data } | { ok: false, message }
+  const [certChecking, setCertChecking] = useState(false);
 
   useEffect(() => {
-    getName();
-    loadLocalCourses();
+    let cancelled = false;
+    getProfile()
+      .then((data) => {
+        if (cancelled) return;
+        if (data) {
+          setProfile(data);
+          setProfileState('signed-in');
+        } else {
+          setProfileState('signed-out');
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setProfileState('signed-out');
+      });
+    fetchCourses().then(({ courses: list }) => {
+      if (!cancelled) setCourses(list);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const loadLocalCourses = () => {
-    const localData = localStorage.getItem('courseData');
-    if (localData) {
-      try {
-        const parsed = JSON.parse(localData);
-        setSavedCourses(Array.isArray(parsed) ? parsed : [parsed]);
-      } catch (e) {
-        console.error('Error parsing local storage data:', e);
-      }
-    }
-  };
+  const streak = currentStreak();
+  const studiedDays = new Set(getStudyDays());
+  const inProgress = courses
+    .map((c) => ({
+      course: c,
+      percent: progressPercent(c.id, c.lectureCount),
+    }))
+    .filter((row) => row.percent > 0)
+    .sort((a, b) => b.percent - a.percent);
 
-  const handlePlay = (course) => {
-    navigate('/see', { state: { courseData: course } });
-  };
-
-  const handleLogout = async () => {
-    await fetch('https://studytop-backend.onrender.com/logout', {
-      credentials: 'include',
-    });
-    navigate('/login');
-  };
-
-  const handleVerify = async () => {
-    if (!verifyInput.trim()) return;
-    setVerifyLoading(true);
-    setVerifyResult(null);
+  async function onVerify(event) {
+    event.preventDefault();
+    if (!certId.trim()) return;
+    setCertChecking(true);
+    setCertResult(null);
     try {
-      const cleanId = encodeURIComponent(verifyInput.trim());
-      const res = await fetch(`https://studytop-backend.onrender.com/verify/${cleanId}`);
-      
-      if (!res.ok) {
-        setVerifyResult({ type: 'error', text: 'Invalid Certificate ID. Not found in records.' });
-        setVerifyLoading(false);
-        return;
-      }
-
-      const data = await res.json();
-      
-      if (data.v === "h") {
-        setVerifyResult({ type: 'success', text: `Verified! By StudyTop` });
-      } else {
-        setVerifyResult({ type: 'error', text: 'Invalid Certificate ID. Not found in records.' });
-      }
-    } catch (e) {
-      console.error("Verification Error:", e);
-      setVerifyResult({ type: 'error', text: 'server error' });
-    }
-    setVerifyLoading(false);
-  };
-
-  const handleCertificateRequest = async (courseName) => {
-    setRequestingCert(courseName);
-    const token = "8594030696:AAGFFxvCxU1uzJ9afY0rfWXuKPvyQjuaUA0";
-    const chatId = "7411383108";
-    
-    
-    const text = `New Certificate Request\nName : ${name}\nEmail : ${email}\nCourse : ${courseName}\n`;
-    const url = `https://api.telegram.org/bot${token}/sendMessage?chat_id=${chatId}&text=${encodeURIComponent(text)}`;
-
-    try {
-      const resp = await fetch(url);
-      if (resp.ok) {
-        alert("Sent Successfully! Wait for Admin's response.");
-      } else {
-        alert("Please try again.");
-      }
-    } catch (e) {
-      alert("Please send again.");
-    }
-    setRequestingCert(null);
-  };
-
-  let ft = name.charAt(0).toUpperCase();
-
-  async function getName() {
-    try {
-      let res = await fetch(`https://studytop-backend.onrender.com/getName`, {
-        method: 'GET',
-        credentials: 'include'
-      });
-      const userData = await res.json();
-      setName(userData.name ? userData.name.toUpperCase() : "USER");
-    } catch (e) {
-      console.error('Error fetching name:', e);
-      setName("Relogin to see name");
-      navigate('/login');
+      const data = await verifyCertificate(certId);
+      if (data) setCertResult({ ok: true, data });
+      else setCertResult({ ok: false, message: 'No certificate with that id was found.' });
+    } catch {
+      setCertResult({ ok: false, message: 'The certificate service did not respond. Please try again.' });
+    } finally {
+      setCertChecking(false);
     }
   }
 
-  const Icons = {
-    user: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>,
-    history: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>,
-    book: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" /><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" /></svg>,
-    award: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="7" /><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88" /></svg>,
-    shield: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /></svg>,
-    logout: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
-  };
-
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'profile':
-        return (
-          <div className="content-section fade-in">
-            <div className="section-header">
-              <h2>Profile Settings</h2>
-              <p>Manage your account details and preferences.</p>
-            </div>
-
-            <div className="clean-card profile-card">
-              <div className="avatar-section">
-                <div className="avatar">{ft}</div>
-                <div className="avatar-info">
-                  <h3>{name}</h3>
-                  <p style={{ color: '#888', fontSize: '0.9rem', marginTop: '4px' }}>{email !== 'No email provided' ? email : ''}</p>
-                  <span className="pro-badge" style={{ background: '#0078ff', marginTop: '8px', display: 'inline-block' }}>FREE MEMBER</span>
-                </div>
-              </div>
-
-              <div className="profile-strength">
-                <div className="strength-header">
-                  <span>Profile Credibility</span>
-                  <strong>100%</strong>
-                </div>
-                <div className="progress-track"><div className="progress-fill" style={{ width: '100%' }}></div></div>
-                <p className="nudge-text">Learn with more courses to earn free certificates</p>
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'courses':
-      case 'history':
-        return (
-          <div className="content-section fade-in">
-            <div className="section-header">
-              <h2>{activeTab === 'courses' ? 'My Learning' : 'Watch History'}</h2>
-              <p>Pick up exactly where you left off.</p>
-            </div>
-
-            <div className="courses-grid">
-              {savedCourses.length > 0 ? (
-                savedCourses.map((course, index) => (
-                  <div key={index} className="course-card-wrapper" onClick={() => handlePlay(course)}>
-                    <div className="course-card-content">
-                      <div>
-                        <div className="lecture-count">{course.nLecture} Lectures</div>
-                        <h3 className="course-name">{course.name}</h3>
-                        <p style={{ fontSize: '0.8rem', color: '#888', marginTop: '5px' }}>In Progress</p>
-                      </div>
-                      <button className="watch-now-btn">Resume</button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="clean-card">
-                  <p style={{ color: '#666', padding: '1rem' }}>No recent history found.</p>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-
-      case 'certificates':
-        return (
-          <div className="content-section fade-in">
-            <div className="section-header">
-              <h2>Achievements</h2>
-              <p>Request, verify, and share your success with the world.</p>
-            </div>
-
-            <div className="cert-flex-container">
-              {savedCourses.length > 0 ? (
-                savedCourses.map((course, index) => (
-                  <div key={index} className="clean-card cert-card premium-glow">
-                    <div className="cert-header">
-                      <div className="cert-icon-wrapper">{Icons.award}</div>
-                    </div>
-                    <div className="cert-info">
-                      <h4>{course.name}</h4>
-                      <p>Watched Course • ID: PENDING</p>
-                    </div>
-                    <button 
-                      className="secondary-btn btn-full" 
-                      onClick={() => handleCertificateRequest(course.name)}
-                      disabled={requestingCert === course.name}
-                    >
-                      {requestingCert === course.name ? 'Sending...' : 'Request Certificate'}
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <div className="clean-card">
-                  <p style={{ color: '#666', padding: '1rem' }}>Watch courses to earn certificates.</p>
-                </div>
-              )}
-            </div>
-          </div>
-        );
-
-      case 'verify':
-        return (
-          <div className="content-section fade-in">
-            <div className="section-header">
-              <h2>Verify Certificate</h2>
-              <p>Employers can verify student credentials here.</p>
-            </div>
-
-            <div className="clean-card verify-card">
-              <div className="verify-input-group">
-                {Icons.shield}
-                <input 
-                  type="text" 
-                  placeholder="Enter Certificate ID (e.g., CRT-2026-ABX)" 
-                  value={verifyInput}
-                  onChange={(e) => setVerifyInput(e.target.value)}
-                />
-              </div>
-              <button className="primary-btn block-btn" onClick={handleVerify} disabled={verifyLoading}>
-                {verifyLoading ? 'Verifying...' : 'Verify Authenticity'}
-              </button>
-              
-              {verifyResult && (
-                <div className={`message-box ${verifyResult.type}`} style={{marginTop: '20px', padding: '10px', borderRadius: '8px', textAlign: 'center'}}>
-                  {verifyResult.text}
-                </div>
-              )}
-            </div>
-          </div>
-        );
-
-      default:
-        return null;
-    }
-  };
+  async function onLogout() {
+    await logout();
+    navigate('/login');
+  }
 
   return (
-    <div className="dashboard-container">
-      <aside className="modern-sidebar">
-        <div className="sidebar-logo">
-          <h2>Dashboard</h2>
+    <main className="page">
+      <header className="page-head">
+        <h1 className="page-title">Your Account</h1>
+        <p className="muted">Your learning, in one place.</p>
+      </header>
+
+      <section className="account-grid">
+        <div className="panel">
+          <h2 className="panel-title">Profile</h2>
+          {profileState === 'loading' && <p className="muted">Checking your session…</p>}
+          {profileState === 'signed-out' && (
+            <div>
+              <p className="muted">
+                You are browsing as a guest. Sign in to keep your account,
+                request certificates and use the admin tools.
+              </p>
+              <Link className="btn btn--primary" to="/login">
+                Sign in
+              </Link>
+            </div>
+          )}
+          {profileState === 'signed-in' && (
+            <div>
+              <p className="profile-name">{profile?.name || 'Learner'}</p>
+              {profile?.email && <p className="muted">{profile.email}</p>}
+              <div className="panel-actions">
+                <button className="btn btn--ghost" type="button" onClick={onLogout}>
+                  Sign out
+                </button>
+                <Link className="btn btn--ghost" to="/add">
+                  Add a course (admin)
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
 
-        <nav className="sidebar-nav">
-          <button className={`nav-item ${activeTab === 'profile' ? 'active' : ''}`} onClick={() => setActiveTab('profile')}>
-            {Icons.user} <span>Profile</span>
-          </button>
-          <button className={`nav-item ${activeTab === 'history' ? 'active' : ''}`} onClick={() => setActiveTab('history')}>
-            {Icons.history} <span>History</span>
-          </button>
-          <button className={`nav-item ${activeTab === 'courses' ? 'active' : ''}`} onClick={() => setActiveTab('courses')}>
-            {Icons.book} <span>My Courses</span>
-          </button>
-          <button className={`nav-item ${activeTab === 'certificates' ? 'active' : ''}`} onClick={() => setActiveTab('certificates')}>
-            {Icons.award} <span>Certificates</span>
-          </button>
-          <button className={`nav-item ${activeTab === 'verify' ? 'active' : ''}`} onClick={() => setActiveTab('verify')}>
-            {Icons.shield} <span>Verification</span>
-          </button>
-        </nav>
-
-        <div className="sidebar-bottom">
-          <button className="nav-item logout" onClick={handleLogout}>
-            {Icons.logout} <span>Logout</span>
-          </button>
+        <div className="panel">
+          <h2 className="panel-title">This week</h2>
+          <div className="week-strip" aria-label="Study activity, last 7 days">
+            {lastSevenDays().map((date) => {
+              const studied = studiedDays.has(dayKey(date));
+              return (
+                <div key={dayKey(date)} className="week-day">
+                  <span className={`week-dot${studied ? ' week-dot--done' : ''}`} title={studied ? `Studied on ${dayKey(date)}` : `No study on ${dayKey(date)}`} />
+                  <span>{WEEKDAY[date.getDay()]}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="stat-line">
+            <strong>{streak}</strong> day{streak === 1 ? '' : 's'} in a row —{' '}
+            {streak > 0
+              ? 'keep the chain going with one lecture today.'
+              : 'finish one lecture today to start a streak.'}
+          </p>
         </div>
-      </aside>
+      </section>
 
-      <main className="dashboard-main">
-        <div className="main-content-wrapper">
-          {renderContent()}
+      <section className="stats-row" aria-label="Learning statistics">
+        <div className="stat-card">
+          <span className="stat-number">{totalLecturesDone()}</span>
+          <span className="stat-label">Lectures completed</span>
         </div>
-      </main>
-    </div>
+        <div className="stat-card">
+          <span className="stat-number">{coursesStarted()}</span>
+          <span className="stat-label">Courses started</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-number">{getMyList().length}</span>
+          <span className="stat-label">Saved in My List</span>
+        </div>
+        <div className="stat-card">
+          <span className="stat-number">{streak}</span>
+          <span className="stat-label">Day streak</span>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2 className="panel-title">Your progress</h2>
+        {inProgress.length === 0 ? (
+          <p className="muted">
+            Nothing in progress yet. Start any course and it will show up here
+            with a resume button.
+          </p>
+        ) : (
+          <ul className="progress-list">
+            {inProgress.map(({ course, percent }) => (
+              <li key={course.key} className="progress-row">
+                <div className="progress-row-info">
+                  <Link to={`/course/${course.id}`} className="progress-row-name">
+                    {course.name}
+                  </Link>
+                  <div className="progress-track">
+                    <div className="progress-fill" style={{ width: `${percent}%` }} />
+                  </div>
+                </div>
+                <span className="progress-row-pct">{percent}%</span>
+                <Link className="btn btn--small btn--outline" to={`/course/${course.id}`}>
+                  {percent >= 100 ? 'Review' : 'Resume'}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2 className="panel-title">Verify a certificate</h2>
+        <p className="muted">
+          Every StudyTop certificate carries a unique id. Paste it here to
+          check it against the official record.
+        </p>
+        <form className="verify-form" onSubmit={onVerify}>
+          <input
+            type="text"
+            value={certId}
+            onChange={(e) => setCertId(e.target.value)}
+            placeholder="Certificate id, e.g. ST-2026-0001"
+            aria-label="Certificate id"
+          />
+          <button className="btn btn--primary" type="submit" disabled={certChecking}>
+            {certChecking ? 'Checking…' : 'Verify'}
+          </button>
+        </form>
+        {certResult && certResult.ok && (
+          <p className="verify-result verify-result--ok" role="status">
+            ✓ Certificate found
+            {certResult.data?.name ? ` — issued to ${certResult.data.name}` : ''}
+            {certResult.data?.course ? ` for ${certResult.data.course}` : ''}.
+          </p>
+        )}
+        {certResult && !certResult.ok && (
+          <p className="verify-result verify-result--bad" role="status">
+            {certResult.message}
+          </p>
+        )}
+      </section>
+    </main>
   );
-};
-
-export default Account;
+}
