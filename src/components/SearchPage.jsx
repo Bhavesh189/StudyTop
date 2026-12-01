@@ -50,6 +50,16 @@ export default function SearchPage() {
             aria-label="Search courses"
             autoFocus
           />
+          {query && (
+            <button
+              type="button"
+              className="search-clear"
+              aria-label="Clear search"
+              onClick={() => setSearchParams({}, { replace: true })}
+            >
+              ✕
+            </button>
+          )}
         </form>
       </header>
 
