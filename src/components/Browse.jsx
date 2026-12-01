@@ -24,6 +24,7 @@ function SkeletonRow({ title }) {
 export default function Browse() {
   const [courses, setCourses] = useState(null);
   const [source, setSource] = useState('live');
+  const [level, setLevel] = useState('All');
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -56,15 +57,19 @@ export default function Browse() {
     const myList = getMyList()
       .map((id) => byId.get(id))
       .filter(Boolean);
-    const topRated = [...courses].sort((a, b) => b.rating - a.rating);
+    // The level filter applies to the catalogue rows (Top Rated + categories).
+    // Continue Watching and My List are yours, so they are never filtered out.
+    const visible =
+      level === 'All' ? courses : courses.filter((c) => c.level === level);
+    const topRated = [...visible].sort((a, b) => b.rating - a.rating);
     const byCategory = CATEGORIES.map((category) => ({
       title: category,
-      courses: courses.filter((c) => c.category === category),
+      courses: visible.filter((c) => c.category === category),
     })).filter((row) => row.courses.length > 0);
     const featured =
       byId.get(FEATURED_ID) || topRated[0] || courses[0] || null;
     return { inProgress, myList, topRated, byCategory, featured };
-  }, [courses]);
+  }, [courses, level]);
 
   if (!courses || !rows) {
     return (
@@ -95,6 +100,21 @@ export default function Browse() {
           courses={rows.inProgress}
         />
       )}
+
+      <div className="level-filter" role="group" aria-label="Filter by level">
+        <span className="level-filter-label">Level:</span>
+        {['All', 'Beginner', 'Intermediate', 'Advanced'].map((l) => (
+          <button
+            key={l}
+            type="button"
+            className={level === l ? 'active' : ''}
+            aria-pressed={level === l}
+            onClick={() => setLevel(l)}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
 
       <CourseRow
         title="Top Rated"
