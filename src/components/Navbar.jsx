@@ -70,7 +70,7 @@ export default function Navbar() {
   }
 
   return (
-    <header className={`topbar${scrolled ? ' topbar--solid' : ''}`}>
+    <header className={`topbar${scrolled ? ' topbar--solid' : ''}${menuOpen ? ' topbar--open' : ''}`}>
       <Link to="/" className="wordmark" onClick={closeMenu}>
         Study<span>Top</span>
       </Link>
